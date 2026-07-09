@@ -4,7 +4,7 @@
 namespace esphome {
 namespace mcp23017_buffer {
 
-static const char *const TAG = "mcp23017";
+static const char *const TAG = "mcp23017_buffer";
 
 void MCP23017_buffer::setup() {
   ESP_LOGCONFIG(TAG, "Setting up MCP23017 BUFFER...");
@@ -23,24 +23,14 @@ void MCP23017_buffer::setup() {
     this->write_reg(mcp23x17_base::MCP23X17_IOCONA, 0x04);
     this->write_reg(mcp23x17_base::MCP23X17_IOCONB, 0x04);
   }
+
+  // Abilita la cache nativa di ESPHome per questo expander.
+  // Sostituisce i custom loop() e digital_read() affidando
+  // il meccanismo di cache direttamente al core di ESPHome.
+  this->set_invalidate_on_read_(false);
 }
 
 void MCP23017_buffer::dump_config() { ESP_LOGCONFIG(TAG, "MCP23017 buffer: "); }
-
-void MCP23017_buffer::loop() {
-  uint8_t value = 0;
-  this->read_reg(mcp23x17_base::MCP23X17_GPIOA, &value);
-  this->buffer_A = value;
-  value = 0;
-  this->read_reg(mcp23x17_base::MCP23X17_GPIOB, &value);
-  this->buffer_B = value;
-}
-
-bool MCP23017_buffer::digital_read(uint8_t pin) {
-  uint8_t bit = pin % 8;
-  uint8_t buffer = pin < 8 ? this->buffer_A : this->buffer_B;
-  return buffer & (1 << bit);
-}
 
 bool MCP23017_buffer::read_reg(uint8_t reg, uint8_t *value) {
   if (this->is_failed())
@@ -48,14 +38,13 @@ bool MCP23017_buffer::read_reg(uint8_t reg, uint8_t *value) {
 
   return this->read_byte(reg, value);
 }
+
 bool MCP23017_buffer::write_reg(uint8_t reg, uint8_t value) {
   if (this->is_failed())
     return false;
 
   return this->write_byte(reg, value);
 }
-
-float MCP23017_buffer::get_loop_priority() const { return 50.0f; }
 
 }  // namespace mcp23017_buffer
 }  // namespace esphome
